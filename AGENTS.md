@@ -1,0 +1,101 @@
+# Working on v_escape
+
+Run commands from the workspace root. Use stable Rust with `rustfmt` and
+`clippy`. Keep the code compatible with Rust 1.93.0 and the 2024 edition.
+Before editing, run `git status --short` to identify existing changes.
+
+## Where to make changes
+
+| What you want to change | Where to start |
+| --- | --- |
+| Bytes to escape and their replacements | The library's template in `packages/v_*escape/src/_lib.rs` |
+| Template parsing, lookup tables, or SIMD strategy selection | [packages/codegen-base](packages/codegen-base/README.md) |
+| The generator CLI, generated documentation, or shared tests | `packages/codegen/src/main.rs` and `packages/codegen/src/tests.rs` |
+| The public `escape!` macro | `packages/proc-macro` and the integration tests in `packages/v_escape` |
+| Runtime behavior, vector operations, or architecture dispatch | `packages/base/src/generic.rs`, `vector.rs`, and `arch/` |
+| Benchmark inputs and performance measurements | [benches](benches/README.md), especially `src/corpora.rs` and `src/common.rs` |
+
+## Changing a generated library
+
+The four generated libraries are `v_htmlescape`, `v_html5escape`,
+`v_jsonescape`, and `v_latexescape`. Make changes in the template or the
+generator. Regeneration overwrites `src/lib.rs` and `tests/lib.rs` and may
+rewrite `Cargo.toml`, so manual edits to those files can be lost.
+
+To work on a single library, use these commands with HTML5 as an example.
+
+```sh
+cargo run -p v_escape_codegen -- -i packages/v_html5escape
+cargo fmt -p v_html5escape
+cargo test -p v_html5escape --all-features
+```
+
+After changing the shared generator, run `sh scripts/generate.sh`. The script
+regenerates all four libraries, formats the workspace, and runs the tests
+with all features enabled. Review the template and generated diffs together.
+Running the generator a second time should produce identical code.
+
+## Working with SIMD
+
+In `packages/codegen-base/src`, `predicate.rs` defines candidates and their
+byte coverage. `optimizer.rs` searches for the lowest-cost combination that
+covers every target byte. `cost.rs` scores strategies and `switch.rs` emits
+the corresponding `Vector` operations.
+
+- Keep strategy selection automatic and deterministic. Use the same model
+  for all escape tables. Avoid special cases tied to a library or corpus.
+- Test all 256 byte values, wrapping addition, and signed comparisons.
+  The combined mask must cover every target byte. Any extra match requires
+  `FALSE_POSITIVE = true` and scalar verification.
+- Count the OR instructions that combine results. Deduplicate constants and
+  count shared transformations once. The default limits are 4 predicates,
+  8 constants, and 11 operations per vector. The constant budget estimates
+  register pressure in the loop that processes four vectors per iteration.
+- When changing pruning or scoring, compare the optimizer with the exhaustive
+  search in `packages/codegen-base/src/optimizer/tests.rs`. Cover exact matches,
+  false positives, and resource limits that make a solution impossible.
+- Preserve the scalar fallback and the SSE2, AVX2, NEON, and wasm32 SIMD128
+  backends. Check that `escape_bytes` preserves every byte without a replacement,
+  even when the input contains invalid UTF-8.
+
+## Validating changes
+
+Run `cargo test -p v_escape-codegen-base` while developing the optimizer.
+Use `--workspace` for the full test suite because `benches` is outside the
+default workspace members.
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-features -- -D warnings
+cargo test --workspace --all-features
+cargo test --no-default-features --features fmt,string,bytes
+git diff --check
+```
+
+See [.github/workflows/ci.yml](.github/workflows/ci.yml) for checks covering
+other architectures, the minimum supported Rust version, and builds without
+SIMD. Report which platforms you verified.
+
+## Measuring performance
+
+Save a Criterion baseline before changing a strategy. After the change,
+repeat the measurement with the same CPU, Rust version, and `RUSTFLAGS`.
+
+```sh
+cargo bench -p benches -- --save-baseline before
+cargo bench -p benches -- --baseline before
+```
+
+For a quick check of HTML application workloads, run
+`cargo bench -p benches --bench v_htmlescape -- 'real/'`. Compare the
+historical workloads too. Include inputs that need no escaping, multilingual
+text, and structured data. Prepare inputs outside the timed loop and validate
+new corpora with `cargo test -p benches`.
+
+To investigate an x86-64 regression, generate assembly with
+`cargo rustc --release -p v_htmlescape -- --emit=asm`. Find the resulting
+`.s` file under `target/release` and compare the SSE2 and AVX2 loops.
+Look for stack accesses, constant reloads, and redundant instructions.
+Report the selected strategy, operation count, distinct constants, false
+positives, and before-and-after timings for each corpus. Flag regressions
+even when other workloads improve.

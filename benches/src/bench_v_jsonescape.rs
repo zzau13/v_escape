@@ -5,7 +5,12 @@ mod common;
 mod v_json;
 
 fn functions(c: &mut Criterion) {
-    common::register_cases!(c, "v_jsonescape/Escaping", v_json::escaping);
+    common::register_cases!(
+        c,
+        "v_jsonescape/Escaping",
+        v_json::escaping,
+        benches::corpora::JSON
+    );
 }
 
 criterion_group!(benches, functions);

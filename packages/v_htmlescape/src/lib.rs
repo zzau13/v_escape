@@ -63,11 +63,11 @@ const V_ESCAPE_LEN: usize = 6usize;
 use v_escape_base::{Escapes, EscapesBuilder, Vector, escape_builder};
 #[derive(Debug, Clone, Copy)]
 struct Escape<V: Vector> {
-    translation_a: V,
-    below_a: V,
-    translation_b: V,
-    below_b: V,
-    c: V,
+    c47: V,
+    c60: V,
+    c62: V,
+    c88: V,
+    c121: V,
 }
 #[allow(dead_code)]
 struct Builder;
@@ -76,11 +76,11 @@ impl EscapesBuilder for Builder {
     #[inline(always)]
     fn new<V: Vector>() -> Self::Escapes<V> {
         Self::Escapes {
-            translation_a: V::splat(88i8 as u8),
-            below_a: V::splat(121i8 as u8),
-            translation_b: V::splat(65i8 as u8),
-            below_b: V::splat(124i8 as u8),
-            c: V::splat(47i8 as u8),
+            c47: V::splat(47u8),
+            c60: V::splat(60u8),
+            c62: V::splat(62u8),
+            c88: V::splat(88u8),
+            c121: V::splat(121u8),
         }
     }
 }
@@ -91,10 +91,11 @@ impl<V: Vector> Escapes for Escape<V> {
     #[inline(always)]
     fn masking(&self, vector2: V) -> V {
         vector2
-            .add(self.translation_a)
-            .gt(self.below_a)
-            .or(vector2.add(self.translation_b).gt(self.below_b))
-            .or(vector2.cmpeq(self.c))
+            .add(self.c88)
+            .gt(self.c121)
+            .or(vector2.cmpeq(self.c47))
+            .or(vector2.cmpeq(self.c60))
+            .or(vector2.cmpeq(self.c62))
     }
     #[inline(always)]
     fn escape(i: usize) -> &'static str {
