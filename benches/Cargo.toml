@@ -40,3 +40,10 @@ v_htmlescape = { version = "*", path = "../packages/v_htmlescape" }
 v_html5escape = { version = "*", path = "../packages/v_html5escape" }
 v_jsonescape = { version = "*", path = "../packages/v_jsonescape" }
 v_latexescape = { version = "*", path = "../packages/v_latexescape" }
+v_escape = { path = "../packages/v_escape" }
+v_escape-base.workspace = true
+
+[[bench]]
+name = "fallback"
+harness = false
+path = "src/fallback.rs"
