@@ -41,3 +41,17 @@ taskset -c 4 cargo +stable bench -p benches --bench fallback -- '/fallback/' --s
 ```
 
 The example pins the run to logical CPU 4 on Linux. Adjust it for your host.
+
+## Aggregate public API timings
+
+Run `cargo bench -p benches --bench aggregate` to time one pass through
+each input mix using `escape_string` and the normal CPU dispatch. Each
+input is escaped once per pass into a reused, preallocated buffer.
+
+- `all` includes the 17 historical and boundary cases and 9 application inputs.
+- `full_words` excludes inputs shorter than one machine word from `all`.
+- `fields` measures the 8 application fields without the large access log.
+
+Compare elapsed time per pass across revisions with the same benchmark
+sources, CPU and compiler. Large documents dominate `all`. Use `fields`
+to check whether those documents hide changes in common short values.

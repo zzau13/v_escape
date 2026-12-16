@@ -97,3 +97,6 @@ pub mod writer;
 
 pub use escapes::{Escapes, EscapesBuilder};
 pub use vector::Vector;
+
+#[doc(hidden)]
+pub mod swar;

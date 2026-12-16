@@ -64,6 +64,16 @@ pub trait Escapes: Copy + fmt::Debug {
     /// The position of the character.
     fn position(c: u8) -> usize;
 
+    /// Whether the generated fallback scans words for ASCII triggers.
+    const SWAR: bool = false;
+
+    /// Non-SIMD entry point. Generated small ASCII tables override this
+    /// while other tables and hand-written implementations keep the byte loop.
+    #[inline(always)]
+    fn escape_fallback<W: Writer>(input: &[u8], writer: W) -> Result<W::Error> {
+        Self::byte_byte_escape(input, writer)
+    }
+
     /// Escapes bytes by applying escape sequences and writing the result using a writer.
     ///
     /// # Parameters

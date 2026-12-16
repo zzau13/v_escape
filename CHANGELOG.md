@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Add the `SWAR` associated constant and the `escape_fallback` method to the
+  public `Escapes` trait. Existing implementations need no changes. By default,
+  `SWAR` is `false` and `escape_fallback` calls `byte_byte_escape`.
+- Expose `v_escape_base::swar` and re-export it as `v_escape::swar` for generated
+  code. Tables generated with SWAR require these helpers to compile.
 - Add configurable SIMD strategy optimization for equality, range, and masked
   equality predicates. The generator selects a minimum-cost covering strategy,
   deduplicates vector constants, reuses shared expressions, and derives scalar
@@ -15,6 +20,8 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Speed up non-SIMD escaping for HTML, HTML5, and custom tables with up to
+  eight ASCII triggers by scanning one machine word at a time.
 - Lower the minimum supported Rust version from 1.93.0 to 1.89.0.
 
 ### Fixed

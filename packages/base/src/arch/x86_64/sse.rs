@@ -1,7 +1,8 @@
 use core::arch::x86_64::__m128i;
 
 use crate::{
-    Escapes, EscapesBuilder, Vector,
+    EscapesBuilder, Vector,
+    arch::fallback::escape_fallback,
     generic::Generic,
     writer::{Result, Writer},
 };
@@ -33,7 +34,7 @@ type SseVector = __m128i;
 pub fn escape<E: EscapesBuilder, W: Writer>(haystack: &[u8], writer: W) -> Result<W::Error> {
     let len = haystack.len();
     if len < SseVector::BYTES {
-        return <E::Escapes<()> as Escapes>::byte_byte_escape(haystack, writer);
+        return escape_fallback::<E, W>(haystack, writer);
     }
 
     Generic::new(E::new::<SseVector>()).escape(haystack, writer)

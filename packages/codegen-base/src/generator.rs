@@ -50,6 +50,29 @@ impl Generator<'_> {
         });
     }
 
+    fn swar_fallback(&self) -> TokenStream {
+        // parse_template guarantees distinct, literal ASCII bytes with
+        // unconditional replacements. Use the same keys as byte_byte_compare,
+        // never the potentially approximate SIMD mask.
+        if self.pairs.len() > 8 {
+            return TokenStream::new();
+        }
+        let name = &self.crate_name;
+        let keys = self.pairs.iter().map(|pair| pair.ch);
+        quote! {
+            const SWAR: bool = true;
+
+            #[inline(always)]
+            fn escape_fallback<W: #name::swar::Writer>(
+                input: &[u8], writer: W,
+            ) -> ::core::result::Result<(), W::Error> {
+                #name::swar::escape::<Self, W>(input, writer, |word| {
+                    #(#name::swar::key_mask::<#keys>(word))|*
+                })
+            }
+        }
+    }
+
     fn write_impl(&self, buf: &mut TokenStream, strategy: Strategy) {
         let escape_len = self.pairs.len();
         // An approximate mask can return a sentinel index. FALSE_POSITIVE
@@ -61,6 +84,7 @@ impl Generator<'_> {
             false_positive,
         } = strategy.into();
         let crate_name = &self.crate_name;
+        let swar = self.swar_fallback();
         let q = quote! {
         use #crate_name::{escape_builder, Escapes, EscapesBuilder, Vector};
 
@@ -104,6 +128,8 @@ impl Generator<'_> {
             fn byte_byte_compare(c: u8) -> bool {
                 (V_ESCAPE_CHARS[c as usize] as usize) < V_ESCAPE_LEN
             }
+
+            #swar
         }
 
         escape_builder!(Builder);
