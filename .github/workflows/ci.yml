@@ -179,7 +179,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.89.0
+          toolchain: 1.100.1
       - name: Build with all features
         run: cargo build --workspace --verbose --all-features
       - name: Build docs with all features
