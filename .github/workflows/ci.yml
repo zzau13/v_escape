@@ -93,6 +93,8 @@ jobs:
           tar xf cross-x86_64-unknown-linux-musl.tar.gz
           echo "CARGO=cross" >> $GITHUB_ENV
           echo "TARGET=--target ${{ matrix.target }}" >> $GITHUB_ENV
+          # The emulator runs the test harness but cannot launch the target CLI as a child.
+          echo "TEST_FILTER=--skip generate_crate" >> $GITHUB_ENV
       - name: Show command used for Cargo
         run: |
           echo "cargo command is: ${{ env.CARGO }}"
@@ -109,9 +111,9 @@ jobs:
       - name: Show system info for debugging
         run: ${{ env.CARGO }} test $TARGET --verbose -p v_escape-base --all-features sys_info -- --nocapture
       - name: Run tests
-        run: ${{ env.CARGO }} test $TARGET --verbose --all-features
+        run: ${{ env.CARGO }} test $TARGET --verbose --all-features -- $TEST_FILTER
       - name: Run tests without any features enabled (core-only)
-        run: ${{ env.CARGO }} test $TARGET --verbose --no-default-features --features fmt,string,bytes
+        run: ${{ env.CARGO }} test $TARGET --verbose --no-default-features --features fmt,string,bytes -- $TEST_FILTER
 
   # Setup and run tests on the wasm32-wasip2 target via wasmtime
   wasm:

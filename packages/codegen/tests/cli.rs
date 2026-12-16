@@ -1,6 +1,7 @@
 use std::{fs, path::Path, process::Command};
 
 #[test]
+#[cfg_attr(target_family = "wasm", ignore = "WASI cannot spawn the generator")]
 fn generate_crate() {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("escape-{}", std::process::id()));
     let run = |error: &str| {
