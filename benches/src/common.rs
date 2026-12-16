@@ -57,7 +57,7 @@ pub(crate) fn define(
 }
 
 macro_rules! register_cases {
-    ($c:ident, $group:literal, $bench_factory:path, $cases:expr) => {{
+    ($c:ident, $group:expr, $bench_factory:path, $cases:expr) => {{
         for (name, corpus) in $crate::common::CASES {
             $crate::common::define($c, $group, name, corpus, $bench_factory(corpus));
         }
