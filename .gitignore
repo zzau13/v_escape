@@ -7,6 +7,7 @@ Cargo.lock
 
 # Ignore build artifacts
 **/*.rs.bk
+/lcov.info
 
 # Ignore editor and IDE specific files
 /.idea/

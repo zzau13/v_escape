@@ -120,8 +120,9 @@ fn matches_exhaustive_search() {
         .into_iter()
         .filter(|p| !matches!(p, OrEqual(_, key) if *key >= 8))
         .collect();
-    for values in [&[0, 1, 3, 6][..], &[1, 2, 4, 7], &[0, 2, 5], &[1, 3, 5, 7]] {
-        let target: Bytes = values.iter().copied().collect();
+    // Every nonempty subset of four bytes, plus sparse targets spanning all eight.
+    for bits in (1..16).chain([0b01001011, 0b10010110, 0b00100101, 0b10101010]) {
+        let target: Bytes = (0..8).filter(|x| bits & (1 << x) != 0).collect();
         for costs in [
             Costs::default(),
             Costs {

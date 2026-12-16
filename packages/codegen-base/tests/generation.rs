@@ -27,18 +27,24 @@ fn equivalent_templates_produce_identical_code_and_sorted_mappings() {
 
 #[test]
 fn duplicate_bytes_are_rejected_across_literal_forms() {
-    let error = generate(
-        quote!(new!('A' -> "one", 0 -> "zero", 0x41 -> "two");),
-        "runtime",
-    )
-    .unwrap_err();
-    assert!(error.to_string().contains("Repeated character"));
+    for key in [quote!('A'), quote!(b'A'), quote!(65)] {
+        let error = generate(
+            quote!(new!(#key -> "one", 0 -> "zero", 0x41 -> "two");),
+            "runtime",
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("Repeated character"));
+    }
 }
 
 #[test]
 fn empty_and_malformed_templates_are_rejected() {
     for input in [
         quote!(new!();),
+        quote!(new!("A" -> "one");),
+        quote!(new!(true -> "one");),
+        quote!(new!(b"A" -> "one");),
+        quote!(new!(1 -> "one"); extra),
         quote!(new!(1 => "one");),
         quote!(new!(1 -> 2);),
         quote!(new!(1 -> "one")),
@@ -59,6 +65,7 @@ fn non_ascii_literals_cannot_alias_ascii_bytes() {
     for input in [
         quote!(new!('Ł' -> "letter");),
         quote!(new!(b'\x80' -> "byte");),
+        quote!(new!(321 -> "overflow");),
         quote!(new!(128 -> "number");),
     ] {
         let error = generate(input, "runtime").unwrap_err();
@@ -69,16 +76,33 @@ fn non_ascii_literals_cannot_alias_ascii_bytes() {
 #[test]
 fn generation_reports_an_infeasible_budget() {
     let input = quote!(new!(0 -> "zero", 1 -> "one"););
-    let limits = Limits {
-        max_operations: 1,
-        ..Limits::default()
-    };
-    let error =
-        generate_with_config(input.clone(), "runtime", limits, Costs::default()).unwrap_err();
-    assert!(error.to_string().contains("no covering SIMD strategy"));
-    let limits = Limits {
-        max_operations: 2,
-        ..limits
-    };
-    generate_with_config(input, "runtime", limits, Costs::default()).unwrap();
+    let limits = Limits::default();
+    for budget in [
+        Limits {
+            max_operations: 1,
+            ..limits
+        },
+        Limits {
+            max_predicates: 0,
+            ..limits
+        },
+        Limits {
+            max_constants: 0,
+            ..limits
+        },
+    ] {
+        let error =
+            generate_with_config(input.clone(), "runtime", budget, Costs::default()).unwrap_err();
+        assert!(error.to_string().contains("no covering SIMD strategy"));
+    }
+    generate_with_config(
+        input,
+        "runtime",
+        Limits {
+            max_operations: 2,
+            ..limits
+        },
+        Costs::default(),
+    )
+    .unwrap();
 }
