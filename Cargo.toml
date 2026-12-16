@@ -8,6 +8,8 @@ default-members = [
 ]
 resolver = "2"
 
+[workspace.package]
+rust-version = "1.89"
 
 [workspace.dependencies]
 v_escape-base = { path = "./packages/base", version = "1.0.0" }

@@ -104,6 +104,8 @@ jobs:
         run: ${{ env.CARGO }} build $TARGET --verbose
       - name: Build docs
         run: ${{ env.CARGO }} doc $TARGET --verbose
+      - name: Check formatting support without alloc
+        run: ${{ env.CARGO }} check $TARGET -p v_escape-base --no-default-features --features fmt
       - name: Show system info for debugging
         run: ${{ env.CARGO }} test $TARGET --verbose -p v_escape-base --all-features sys_info -- --nocapture
       - name: Run tests
@@ -177,11 +179,15 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.93.0
-      - name: Basic build
-        run: cargo build --verbose --all-features
-      - name: Build docs
-        run: cargo doc --verbose --all-features
+          toolchain: 1.89.0
+      - name: Build with all features
+        run: cargo build --workspace --verbose --all-features
+      - name: Build docs with all features
+        run: cargo doc --workspace --verbose --all-features
+      - name: Run tests with all features
+        run: cargo test --workspace --verbose --all-features
+      - name: Run tests without default features
+        run: cargo test --workspace --verbose --no-default-features --features fmt,string,bytes
 
   miri:
     runs-on: ubuntu-latest

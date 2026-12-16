@@ -2,6 +2,7 @@
 name = "v_escape-proc-macro"
 version = "1.0.0"
 edition = "2024"
+rust-version.workspace = true
 authors = ["Juan Aguilar Santillana <mhpoin@gmail.com>"]
 description = "Procedural macro entry point for the v_escape SIMD escaping toolkit."
 documentation = "https://docs.rs/v_escape-proc-macro"

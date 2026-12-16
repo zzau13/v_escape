@@ -5,6 +5,7 @@ version = "0.0.1"
 authors = ["Juan Aguilar Santillana <mhpoin@gmail.com>"]
 description = "Criterion benchmark suite for v_escape."
 edition = "2024"
+rust-version.workspace = true
 license = "MIT/Apache-2.0"
 repository = "https://github.com/zzau13/v_escape"
 

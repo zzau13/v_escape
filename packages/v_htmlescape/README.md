@@ -14,4 +14,4 @@ print!("{}", escape_fmt("foo<bar"));
 
 ## Documentation
 
-- Minimum supported Rust version: 1.93.0 or later
+- Minimum supported Rust version: 1.89.0 or later
