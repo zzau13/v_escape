@@ -1,0 +1,12 @@
+Quarterly report: R&D — energy use, Q3 2026
+
+Site #12 (Zürich) reduced peak consumption by 8.4% compared with Q2.
+The estimated savings were $1,248.50 per month, with a 95% confidence
+interval of $940 to $1,530. Meter B_07 was offline for 46 minutes.
+
+The filter {site_id: 12, status: active} returned 8,392 samples.
+Values < 0 or > 400 were flagged for review. The fitted curve has
+R^2 = 0.94 and a residual error of ~2 kWh per day.
+
+Source: C:\Research\Q3\meter_readings.csv
+Contact: García & Müller, Operations

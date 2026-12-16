@@ -1,74 +1,10 @@
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{format_ident, quote};
 
-#[allow(clippy::upper_case_acronyms)]
-#[derive(Debug, PartialEq)]
-pub enum Switch {
-    A {
-        a: i8,
-    },
-    Ar {
-        la: i8,
-        ra: i8,
-    },
-    AB {
-        a: i8,
-        b: i8,
-    },
-    ArB {
-        la: i8,
-        ra: i8,
-        b: i8,
-    },
-    ArBr {
-        la: i8,
-        ra: i8,
-        lb: i8,
-        rb: i8,
-    },
-    ABC {
-        a: i8,
-        b: i8,
-        c: i8,
-    },
-    ArBC {
-        la: i8,
-        ra: i8,
-        b: i8,
-        c: i8,
-    },
-    ArBrC {
-        la: i8,
-        ra: i8,
-        lb: i8,
-        rb: i8,
-        c: i8,
-    },
-    ArBrCr {
-        la: i8,
-        ra: i8,
-        lb: i8,
-        rb: i8,
-        lc: i8,
-        rc: i8,
-    },
-}
-
-enum Bodies {
-    Reg,
-    Exact,
-}
-
-#[allow(clippy::from_over_into)]
-impl Into<Bodies> for Switch {
-    fn into(self) -> Bodies {
-        use Switch::*;
-        match self {
-            ArBC { .. } | ArBrCr { .. } | ArBrC { .. } => Bodies::Reg,
-            _ => Bodies::Exact,
-        }
-    }
-}
+use crate::{
+    optimizer::Strategy,
+    predicate::{Comparison, Transform},
+};
 
 pub(crate) struct Masking {
     pub struct_body: TokenStream,
@@ -77,245 +13,62 @@ pub(crate) struct Masking {
     pub false_positive: bool,
 }
 
-impl Masking {
-    fn new(
-        struct_body: TokenStream,
-        build: TokenStream,
-        mask_body: TokenStream,
-        false_positive: bool,
-    ) -> Self {
+impl From<Strategy> for Masking {
+    fn from(mut strategy: Strategy) -> Self {
+        // Start the longer dependency chains before direct comparisons.
+        strategy.predicates.sort_by_key(|p| p.lower().0.is_none());
+        let field = |x: u8| format_ident!("c{}", x);
+        // Key fields by byte value so a comparison and a transform can
+        // share a splat even when it serves different roles.
+        let values: Vec<_> = (0..=255)
+            .filter(|&x| strategy.usage.constants.contains(x))
+            .collect();
+        let fields: Vec<_> = values.iter().copied().map(field).collect();
+        let mut bindings = TokenStream::new();
+        let masks = strategy.predicates.iter().enumerate().map(|(index, p)| {
+            let (transform, cmp) = p.lower();
+            let input = match &transform {
+                None => quote!(vector2),
+                Some(t) => {
+                    let constant = field(t.constant());
+                    let method = match t {
+                        Transform::Add(_) => quote!(add),
+                        Transform::Or(_) => quote!(or),
+                    };
+                    let expr = quote!(vector2.#method(self.#constant));
+                    // Inline single uses. For a shared transform, emit one
+                    // binding at its first use, matching Usage::extend.
+                    let mut uses = strategy
+                        .predicates
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, other)| other.lower().0 == transform);
+                    let (first, _) = uses.next().unwrap();
+                    if uses.next().is_some() {
+                        let name = format_ident!("input{}", first);
+                        if first == index {
+                            bindings.extend(quote!(let #name = #expr;));
+                        }
+                        quote!(#name)
+                    } else {
+                        expr
+                    }
+                }
+            };
+            let key = field(cmp.constant());
+            match cmp {
+                Comparison::Equal(_) => quote!(#input.cmpeq(self.#key)),
+                Comparison::Greater(_) => quote!(#input.gt(self.#key)),
+            }
+        });
+        let result = masks
+            .reduce(|a, b| quote!(#a.or(#b)))
+            .expect("nonempty escape table");
         Self {
-            struct_body,
-            build,
-            mask_body,
-            false_positive,
-        }
-    }
-}
-
-impl From<Switch> for Masking {
-    fn from(switch: Switch) -> Self {
-        use Switch::*;
-
-        match switch {
-            ArBC { la, ra, b, c } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V,
-                        b: V,
-                        c: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                            b: V::splat(#b as u8),
-                            c: V::splat(#c as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                            .or(vector2.cmpeq(self.b))
-                            .or(vector2.cmpeq(self.c))
-                    },
-                    false,
-                )
-            }
-            ABC { a, b, c } => Masking::new(
-                quote! {{
-                    a: V,
-                    b: V,
-                    c: V
-                }},
-                quote! {
-                    Self::Escapes {
-                        a: V::splat(#a as u8),
-                        b: V::splat(#b as u8),
-                        c: V::splat(#c as u8),
-                    }
-                },
-                quote! {
-                        vector2.cmpeq(self.a)
-                            .or(vector2.cmpeq(self.b))
-                            .or(vector2.cmpeq(self.c))
-                },
-                false,
-            ),
-            AB { a, b } => Masking::new(
-                quote! {{
-                    a: V,
-                    b: V
-                }},
-                quote! {
-                    Self::Escapes {
-                        a: V::splat(#a as u8),
-                        b: V::splat(#b as u8),
-                    }
-                },
-                quote! {
-                        vector2.cmpeq(self.a)
-                            .or(vector2.cmpeq(self.b))
-                },
-                false,
-            ),
-            A { a } => Masking::new(
-                quote! {{
-                    a: V
-                }},
-                quote! {
-                    Self::Escapes {
-                        a: V::splat(#a as u8),
-                    }
-                },
-                quote! {
-                    vector2.cmpeq(self.a)
-                },
-                false,
-            ),
-            ArBrCr {
-                la,
-                ra,
-                lb,
-                rb,
-                lc,
-                rc,
-            } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                let translation_b: i8 = i8::MAX - rb;
-                let below_b: i8 = i8::MAX - (rb - lb) - 1;
-                let translation_c: i8 = i8::MAX - rc;
-                let below_c: i8 = i8::MAX - (rc - lc) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V,
-                        translation_b: V,
-                        below_b: V,
-                        translation_c: V,
-                        below_c: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                            translation_b: V::splat(#translation_b as u8),
-                            below_b: V::splat(#below_b as u8),
-                            translation_c: V::splat(#translation_c as u8),
-                            below_c: V::splat(#below_c as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                            .or(vector2.add(self.translation_b).gt(self.below_b))
-                            .or(vector2.add(self.translation_c).gt(self.below_c))
-                    },
-                    true,
-                )
-            }
-            ArBrC { la, ra, lb, rb, c } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                let translation_b: i8 = i8::MAX - rb;
-                let below_b: i8 = i8::MAX - (rb - lb) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V,
-                        translation_b: V,
-                        below_b: V,
-                        c: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                            translation_b: V::splat(#translation_b as u8),
-                            below_b: V::splat(#below_b as u8),
-                            c: V::splat(#c as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                            .or(vector2.add(self.translation_b).gt(self.below_b))
-                            .or(vector2.cmpeq(self.c))
-                    },
-                    true,
-                )
-            }
-            ArBr { la, ra, lb, rb } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                let translation_b: i8 = i8::MAX - rb;
-                let below_b: i8 = i8::MAX - (rb - lb) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V,
-                        translation_b: V,
-                        below_b: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                            translation_b: V::splat(#translation_b as u8),
-                            below_b: V::splat(#below_b as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                            .or(vector2.add(self.translation_b).gt(self.below_b))
-                    },
-                    false,
-                )
-            }
-            ArB { la, ra, b } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V,
-                        b: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                            b: V::splat(#b as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                            .or(vector2.cmpeq(self.b))
-                    },
-                    false,
-                )
-            }
-            Ar { la, ra } => {
-                let translation_a: i8 = i8::MAX - ra;
-                let below_a: i8 = i8::MAX - (ra - la) - 1;
-                Masking::new(
-                    quote! {{
-                        translation_a: V,
-                        below_a: V
-                    }},
-                    quote! {
-                        Self::Escapes {
-                            translation_a: V::splat(#translation_a as u8),
-                            below_a: V::splat(#below_a as u8),
-                        }
-                    },
-                    quote! {
-                        vector2.add(self.translation_a).gt(self.below_a)
-                    },
-                    false,
-                )
-            }
+            struct_body: quote!({ #(#fields: V,)* }),
+            build: quote!(Self::Escapes { #(#fields: V::splat(#values),)* }),
+            mask_body: quote!(#bindings #result),
+            false_positive: strategy.usage.false_positives != 0,
         }
     }
 }

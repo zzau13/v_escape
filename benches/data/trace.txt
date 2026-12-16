@@ -1,0 +1,6 @@
+2026-09-10T08:13:59.124Z WARN  billing.import request_id=5bc31e12 customer=4082
+Cannot open "C:\Users\Ana López\Downloads\orders 2026.csv" for reading.
+System.IO.IOException: The process cannot access the file because it is being used by another process.
+	at Billing.Import.Reader.Open(String path) in D:\build\Billing\Reader.cs:line 87
+	at Billing.Import.Job.RunAsync() in D:\build\Billing\Job.cs:line 42
+Retry 2 of 3 in 500 ms (queue="eu-west", worker="import-03").

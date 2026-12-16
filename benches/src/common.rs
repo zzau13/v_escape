@@ -48,7 +48,7 @@ pub(crate) fn define(
     group_name: &str,
     bench_name: &str,
     corpus: &str,
-    bench: impl FnMut(&mut Bencher) + 'static,
+    bench: impl FnMut(&mut Bencher),
 ) {
     let tput = Throughput::Bytes(corpus.len() as u64);
     let mut benchmark = c.benchmark_group(group_name);
@@ -57,9 +57,19 @@ pub(crate) fn define(
 }
 
 macro_rules! register_cases {
-    ($c:ident, $group:expr, $bench_factory:path) => {{
+    ($c:ident, $group:literal, $bench_factory:path, $cases:expr) => {{
         for (name, corpus) in $crate::common::CASES {
             $crate::common::define($c, $group, name, corpus, $bench_factory(corpus));
+        }
+        let log = benches::corpora::access_log();
+        for (name, corpus) in benches::corpora::inputs($cases, &log) {
+            $crate::common::define(
+                $c,
+                concat!($group, "/real"),
+                name,
+                corpus,
+                $bench_factory(corpus),
+            );
         }
     }};
 }

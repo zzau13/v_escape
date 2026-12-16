@@ -5,7 +5,12 @@ mod common;
 mod v_latex;
 
 fn functions(c: &mut Criterion) {
-    common::register_cases!(c, "v_latexescape/Escaping", v_latex::escaping);
+    common::register_cases!(
+        c,
+        "v_latexescape/Escaping",
+        v_latex::escaping,
+        benches::corpora::LATEX
+    );
 }
 
 criterion_group!(benches, functions);
