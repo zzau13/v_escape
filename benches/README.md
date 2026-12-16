@@ -1,5 +1,3 @@
-# [![Documentation](https://docs.rs/v_htmlescape-bench/badge.svg)](https://docs.rs/v_htmlescape-bench/) [![Latest version](https://img.shields.io/crates/v/v_htmlescape-bench.svg)](https://crates.io/crates/v_htmlescape-bench)
-
 # v_htmlescape-bench
 
 Benchmark suite for v_escape crates using Criterion.
