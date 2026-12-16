@@ -49,6 +49,56 @@ mod no_false_positive {
     escape_builder!(Builder);
 
     #[test]
+    fn swar_matches_scalar_without_codegen_or_dispatch() {
+        use std::cell::Cell;
+        use v_escape_base::swar::{escape, key_mask};
+
+        const W: usize = size_of::<usize>();
+        let mut data = [b'x'; 5 * W];
+        let mut scalar = Vec::new();
+        let mut swar = Vec::new();
+        let calls = Cell::new(0);
+        let mut check = |input: &[u8]| {
+            scalar.clear();
+            swar.clear();
+            calls.set(0);
+            Equal::<()>::byte_byte_escape(input, WriterVec::new(&mut scalar)).unwrap();
+            escape::<Equal<()>, _>(input, WriterVec::new(&mut swar), |word| {
+                calls.set(calls.get() + 1);
+                key_mask::<b'a'>(word)
+            })
+            .unwrap();
+            assert_eq!(calls.get() > 0, input.len() >= W);
+            assert_eq!(swar, scalar, "{input:?}");
+        };
+
+        for offset in 0..W {
+            for len in 0..=4 * W {
+                check(&data[offset..][..len]);
+            }
+        }
+        for lane in 0..W {
+            for byte in 0..=255 {
+                data.fill(b'x');
+                data[W + lane] = byte;
+                check(&data);
+            }
+        }
+        // XOR with 'a' gives 0 followed by 1s, so subtraction can
+        // flag adjacent non-matches. Only the 'a' bytes may be replaced.
+        for fill in [b'a', b'`', 0xff] {
+            data.fill(fill);
+            data[W - 1..=W].fill(b'a');
+            data[2 * W + 1] = b'a';
+            for offset in 0..W {
+                for len in 0..=4 * W {
+                    check(&data[offset..][..len]);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_escape_bytes() {
         let mut buffer = String::new();
         let haystack = "a".repeat(64);

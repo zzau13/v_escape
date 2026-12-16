@@ -224,6 +224,18 @@ macro_rules! struct_display {
 #[macro_export]
 #[cfg(feature = "string")]
 macro_rules! builder_string {
+    ($name:ident, $fn:path, escape_fallback, $builder:ty) => {
+        /// Escapes `haystack` and appends the result to `buffer`.
+        pub fn $name(haystack: &str, buffer: &mut String) {
+            use $crate::{Escapes, EscapesBuilder};
+            if <<$builder as EscapesBuilder>::Escapes<()> as Escapes>::SWAR {
+                $crate::swar::escape_string::<$builder>(haystack, buffer);
+            } else {
+                $crate::builder_string!(scalar, $fn, escape_fallback, $builder,);
+                scalar(haystack, buffer);
+            }
+        }
+    };
     ($name:ident, $fn:path, $fn_name:ident, $builder:ty) => {
         $crate::builder_string!($name, $fn, $fn_name, $builder,);
     };

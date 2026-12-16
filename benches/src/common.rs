@@ -27,7 +27,7 @@ static ONE_ED: &str = "1";
 
 static EMPTY: &str = "";
 
-pub(crate) const CASES: [(&str, &str); 13] = [
+pub(crate) const CASES: [(&str, &str); 17] = [
     ("huge", HUGE),
     ("huge escaped", HUGE_ED),
     ("small", SMALL),
@@ -36,6 +36,10 @@ pub(crate) const CASES: [(&str, &str); 13] = [
     ("tiny escaped", TINY_ED),
     ("very tiny", VERY_TINY),
     ("very tiny escaped", VERY_TINY_ED),
+    ("word clean", "abcdefgh"),
+    ("word dirty", "a<bc&de>"),
+    ("subvector clean", "abcdefghijklmno"),
+    ("subvector dirty", "abcd<efghij&klm"),
     ("ultra tiny", ULTRA_TINY),
     ("ultra tiny escaped", ULTRA_TINY_ED),
     ("one", ONE),

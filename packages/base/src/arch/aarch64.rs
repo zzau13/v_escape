@@ -1,7 +1,8 @@
 use core::arch::aarch64::int8x16_t;
 
 use crate::{
-    Escapes, EscapesBuilder, Vector,
+    EscapesBuilder, Vector,
+    arch::fallback::escape_fallback,
     generic::Generic,
     writer::{Result, Writer},
 };
@@ -20,7 +21,7 @@ type NeonVector = int8x16_t;
 pub fn escape<E: EscapesBuilder, W: Writer>(haystack: &[u8], writer: W) -> Result<W::Error> {
     let len = haystack.len();
     if len < NeonVector::BYTES {
-        return <E::Escapes<()> as Escapes>::byte_byte_escape(haystack, writer);
+        return escape_fallback::<E, W>(haystack, writer);
     }
 
     Generic::new(E::new::<NeonVector>()).escape(haystack, writer)

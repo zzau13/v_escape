@@ -106,3 +106,17 @@ fn generation_reports_an_infeasible_budget() {
     )
     .unwrap();
 }
+
+#[test]
+fn only_small_literal_tables_override_the_scalar_fallback() {
+    for count in 1u8..=9 {
+        let keys = 0..count;
+        let (code, _) = generate(quote!(new!(#(#keys -> "x"),*);), "runtime").unwrap();
+        let code = code.to_string();
+        assert_eq!(code.contains("escape_fallback"), count <= 8);
+        assert_eq!(
+            code.matches("key_mask").count(),
+            if count <= 8 { count as usize } else { 0 }
+        );
+    }
+}

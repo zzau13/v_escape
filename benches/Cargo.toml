@@ -47,3 +47,8 @@ v_escape-base.workspace = true
 name = "fallback"
 harness = false
 path = "src/fallback.rs"
+
+[[bench]]
+name = "aggregate"
+harness = false
+path = "src/aggregate.rs"

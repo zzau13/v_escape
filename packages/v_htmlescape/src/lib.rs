@@ -109,5 +109,20 @@ impl<V: Vector> Escapes for Escape<V> {
     fn byte_byte_compare(c: u8) -> bool {
         (V_ESCAPE_CHARS[c as usize] as usize) < V_ESCAPE_LEN
     }
+    const SWAR: bool = true;
+    #[inline(always)]
+    fn escape_fallback<W: v_escape_base::swar::Writer>(
+        input: &[u8],
+        writer: W,
+    ) -> ::core::result::Result<(), W::Error> {
+        v_escape_base::swar::escape::<Self, W>(input, writer, |word| {
+            v_escape_base::swar::key_mask::<34u8>(word)
+                | v_escape_base::swar::key_mask::<38u8>(word)
+                | v_escape_base::swar::key_mask::<39u8>(word)
+                | v_escape_base::swar::key_mask::<47u8>(word)
+                | v_escape_base::swar::key_mask::<60u8>(word)
+                | v_escape_base::swar::key_mask::<62u8>(word)
+        })
+    }
 }
 escape_builder!(Builder);
