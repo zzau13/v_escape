@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Add configurable SIMD strategy optimization for equality, range, and masked
+  equality predicates. The generator selects a minimum-cost covering strategy,
+  deduplicates vector constants, reuses shared expressions, and derives scalar
+  verification requirements from actual byte coverage.
+- Add representative HTML, JSON, LaTeX, and shared text workloads to the
+  Criterion benchmark suite.
+
+### Fixed
+
+- Validate ASCII literals before narrowing their values, preventing Unicode
+  characters from aliasing ASCII bytes. Accept DEL (byte 127) as ASCII.
+
+
 ## [v1.0.0] - 2026-11-12
 
 ### Breaking Changes

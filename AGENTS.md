@@ -76,6 +76,12 @@ See [.github/workflows/ci.yml](.github/workflows/ci.yml) for checks covering
 other architectures, the minimum supported Rust version, and builds without
 SIMD. Report which platforms you verified.
 
+## Before committing
+
+Update `CHANGELOG.md` before every commit. Add the user-visible change under
+an `Unreleased` heading, using the existing changelog categories and style.
+Review the changelog diff together with the code and tests before committing.
+
 ## Measuring performance
 
 Save a Criterion baseline before changing a strategy. After the change,
