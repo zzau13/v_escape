@@ -1,8 +1,8 @@
-use super::*;
-
 #[cfg(panic = "unwind")]
 #[test]
 fn scalar_placeholder_rejects_vector_operations() {
+    use super::{MoveMask, Vector};
+
     // Scalar dispatch must never silently use the zero-width SIMD placeholder.
     macro_rules! rejects {
         ($($op:expr),+ $(,)?) => {
@@ -26,9 +26,10 @@ fn scalar_placeholder_rejects_vector_operations() {
     );
 }
 
-#[cfg(target_arch = "x86_64")]
+#[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
 #[test]
 fn vector_lanes_match_signed_wrapping_arithmetic() {
+    use super::{SensibleMoveMask, Vector};
     use core::arch::x86_64::{__m128i, __m256i};
 
     fn check<V: Vector>() {

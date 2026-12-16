@@ -853,8 +853,8 @@ mod false_positive {
                 let mut out = Vec::new();
                 escape_bytes(input, &mut out);
                 assert_eq!(out, expected);
-                #[cfg(target_arch = "x86_64")]
-                if v_escape_base::arch::x86_64::sse::is_available() {
+                #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+                {
                     out.clear();
                     v_escape_base::arch::x86_64::sse::escape::<Builder, _>(
                         input,
