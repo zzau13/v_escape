@@ -78,9 +78,14 @@ SIMD. Report which platforms you verified.
 
 ## Before committing
 
-Update `CHANGELOG.md` before every commit. Add the user-visible change under
-an `Unreleased` heading, using the existing changelog categories and style.
-Review the changelog diff together with the code and tests before committing.
+Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+for commit messages.
+
+Leave `CHANGELOG.md` unchanged for `chore` and `test` commits, including scoped
+commits such as `chore(ci)` and `test(base)`. For all other commit types, add
+the user-visible change under `Unreleased` using the existing categories and
+style. Review the changelog diff together with the code and tests before
+committing.
 
 ## Measuring performance
 
