@@ -33,4 +33,27 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn generated_byte_escapers_match_single_byte_calls() {
+        for escape in [
+            v_htmlescape::escape_bytes as fn(&[u8], &mut Vec<u8>),
+            v_html5escape::escape_bytes,
+            v_jsonescape::escape_bytes,
+            v_latexescape::escape_bytes,
+        ] {
+            let mut data = vec![b'x'; 32];
+            data.extend(b"<&\"\\".repeat(40));
+            data.extend(0..=255);
+            let mut expected = Vec::new();
+            for &byte in &data {
+                escape(&[byte], &mut expected);
+            }
+            for offset in 0..=32 {
+                let mut out = Vec::new();
+                escape(&data[offset..], &mut out);
+                assert_eq!(out, expected[offset..], "offset {offset}");
+            }
+        }
+    }
 }

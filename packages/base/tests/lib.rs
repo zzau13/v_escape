@@ -65,11 +65,44 @@ mod no_false_positive {
     }
 
     #[test]
+    fn writer_appends_raw_bytes() {
+        use v_escape_base::writer::Writer;
+        let input = [0xff, 0, 0x80];
+        let range = input.as_ptr_range();
+        let mut out = vec![1];
+        // Both pointers delimit the same nonempty, live array.
+        unsafe {
+            WriterVec::new(&mut out)
+                .write_ptr(range.start, range.end)
+                .unwrap()
+        };
+        assert_eq!(out, [1, 0xff, 0, 0x80]);
+    }
+
+    #[test]
     fn test_escape_arbitrary_bytes() {
         let mut buffer = Vec::new();
         let haystack = [0xff, b'a', 0xed, 0xa0, 0x80];
         escape_bytes(&haystack, &mut buffer);
         assert_eq!(buffer, [0xff, b'f', b'o', b'o', 0xed, 0xa0, 0x80]);
+    }
+
+    #[test]
+    fn formatting_propagates_write_errors() {
+        use std::fmt::{self, Write};
+        struct Reject;
+        impl Write for Reject {
+            fn write_str(&mut self, _: &str) -> fmt::Result {
+                Err(fmt::Error)
+            }
+        }
+        for len in [1, 16, 32, 161] {
+            for at in 0..len {
+                let mut input = "x".repeat(len);
+                input.replace_range(at..=at, "a");
+                assert!(write!(Reject, "{}", escape_fmt(&input)).is_err());
+            }
+        }
     }
 
     #[test]
@@ -418,7 +451,7 @@ mod no_false_positive {
     #[test]
     fn test_vector_sized_strings() {
         // Test with different sizes that might trigger different vectorization paths
-        for size in [16, 32, 64, 128] {
+        for size in [16, 32, 64, 128].into_iter().flat_map(|n| n - 1..=n + 1) {
             let mut buffer = String::new();
             let haystack = "a".repeat(size);
             escape_string(&haystack, &mut buffer);
@@ -432,7 +465,7 @@ mod no_false_positive {
     #[test]
     fn test_vector_sized_bytes() {
         // Test with different sizes that might trigger different vectorization paths
-        for size in [16, 32, 64, 128] {
+        for size in [16, 32, 64, 128].into_iter().flat_map(|n| n - 1..=n + 1) {
             let mut buffer = Vec::new();
             let haystack = "a".repeat(size);
             escape_bytes(haystack.as_bytes(), &mut buffer);
@@ -801,6 +834,38 @@ mod false_positive {
         }
     }
     escape_builder!(Builder);
+
+    #[test]
+    fn scalar_and_simd_agree_at_every_alignment() {
+        use v_escape_base::arch::fallback::escape_fallback;
+
+        // '#' and '=' are mask hits that must survive scalar verification.
+        let mut data = b"#<&=\xff".repeat(40);
+        data.extend(0..=255);
+        for offset in 0..32 {
+            let full = data.len() - offset;
+            for len in [
+                0, 1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, full,
+            ] {
+                let input = &data[offset..offset + len];
+                let mut expected = Vec::new();
+                escape_fallback::<Builder, _>(input, WriterVec::new(&mut expected)).unwrap();
+                let mut out = Vec::new();
+                escape_bytes(input, &mut out);
+                assert_eq!(out, expected);
+                #[cfg(target_arch = "x86_64")]
+                if v_escape_base::arch::x86_64::sse::is_available() {
+                    out.clear();
+                    v_escape_base::arch::x86_64::sse::escape::<Builder, _>(
+                        input,
+                        WriterVec::new(&mut out),
+                    )
+                    .unwrap();
+                    assert_eq!(out, expected);
+                }
+            }
+        }
+    }
 
     #[test]
     fn test_false_positive() {

@@ -1,5 +1,3 @@
-#![cfg(all(feature = "fmt", feature = "string"))]
-
 use v_escape::escape;
 
 escape! {
@@ -8,13 +6,23 @@ escape! {
 }
 
 #[test]
+fn lookup() {
+    assert!(Escape::<()>::byte_byte_compare(b'<'));
+    assert!(!Escape::<()>::byte_byte_compare(0xff));
+}
+
+#[cfg(any(feature = "fmt", feature = "string"))]
+#[test]
 fn test() {
     let s = "Hello,< world!\"";
-    let escaped = escape_fmt(s).to_string();
-    assert_eq!(escaped, "Hello,&lt; world!&quot;");
-    let mut escaped = String::with_capacity(s.len());
-    escape_string(s, &mut escaped);
-    assert_eq!(escaped, "Hello,&lt; world!&quot;");
+    #[cfg(feature = "fmt")]
+    assert_eq!(escape_fmt(s).to_string(), "Hello,&lt; world!&quot;");
+    #[cfg(feature = "string")]
+    {
+        let mut escaped = String::with_capacity(s.len());
+        escape_string(s, &mut escaped);
+        assert_eq!(escaped, "Hello,&lt; world!&quot;");
+    }
 }
 
 #[cfg(feature = "bytes")]

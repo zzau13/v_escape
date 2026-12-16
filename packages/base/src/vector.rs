@@ -624,3 +624,6 @@ mod wasm_simd128 {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

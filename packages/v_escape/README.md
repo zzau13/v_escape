@@ -23,6 +23,14 @@ escape_string(&s, &mut escaped);
 assert_eq!(escaped, "Hello,&lt; world!&quot;");
 ```
 
+```compile_fail
+v_escape::escape! { b'<' => "&lt;" }
+```
+
+```compile_fail
+v_escape::escape! { "<" -> "&lt;" }
+```
+
 ## Features
 
 - `fmt`: Enables the `escape_fmt` function.
