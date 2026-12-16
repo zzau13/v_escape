@@ -2,6 +2,7 @@
 name = "v_escape-base"
 version = "1.0.0"
 edition = "2024"
+rust-version.workspace = true
 authors = ["Juan Aguilar Santillana <mhpoin@gmail.com>"]
 description = "Base runtime for v_escape: SIMD-accelerated string escaping primitives."
 documentation = "https://docs.rs/v_escape-base"

@@ -39,6 +39,9 @@ jobs:
           - build: stable
             os: ubuntu-latest
             rust: stable
+          - build: msrv
+            os: ubuntu-latest
+            rust: 1.89.0
           - build: beta
             os: ubuntu-latest
             rust: beta
@@ -104,6 +107,11 @@ jobs:
         run: ${{ env.CARGO }} build $TARGET --verbose
       - name: Build docs
         run: ${{ env.CARGO }} doc $TARGET --verbose
+      - name: Check formatting support without alloc
+        run: ${{ env.CARGO }} check $TARGET -p v_escape-base --no-default-features --features fmt
+      - name: Build docs with all features on MSRV
+        if: matrix.build == 'msrv'
+        run: cargo doc --verbose --all-features
       - name: Show system info for debugging
         run: ${{ env.CARGO }} test $TARGET --verbose -p v_escape-base --all-features sys_info -- --nocapture
       - name: Run tests
@@ -168,20 +176,6 @@ jobs:
         run: cargo test --manifest-path packages/base/Cargo.toml --target x86_64-unknown-linux-gnu --verbose --no-default-features --features alloc,fmt,string
         env:
           RUSTFLAGS: -C target-feature=-mmx,-sse,-sse2,-sse3,-ssse3,-sse4.1,-sse4.2,-3dnow,-3dnowa,-avx,-avx2,+soft-float
-
-  msrv:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.93.0
-      - name: Basic build
-        run: cargo build --verbose --all-features
-      - name: Build docs
-        run: cargo doc --verbose --all-features
 
   miri:
     runs-on: ubuntu-latest

@@ -13,8 +13,13 @@ All notable changes to this project will be documented in this file.
 - Add representative HTML, JSON, LaTeX, and shared text workloads to the
   Criterion benchmark suite.
 
+### Changed
+
+- Lower the minimum supported Rust version from 1.93.0 to 1.89.0.
+
 ### Fixed
 
+- Allow `v_escape-base` to build with `fmt` alone, without `alloc`.
 - Validate ASCII literals before narrowing their values, preventing Unicode
   characters from aliasing ASCII bytes. Accept DEL (byte 127) as ASCII.
 

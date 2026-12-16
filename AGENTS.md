@@ -1,7 +1,7 @@
 # Working on v_escape
 
 Run commands from the workspace root. Use stable Rust with `rustfmt` and
-`clippy`. Keep the code compatible with Rust 1.93.0 and the 2024 edition.
+`clippy`. Keep the code compatible with Rust 1.89.0 and the 2024 edition.
 Before editing, run `git status --short` to identify existing changes.
 
 ## Where to make changes

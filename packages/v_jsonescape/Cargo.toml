@@ -26,3 +26,6 @@ version = "1.0.0"
 
 [package.metadata.docs.rs]
 all-features = true
+
+[package.rust-version]
+workspace = true

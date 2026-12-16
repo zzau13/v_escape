@@ -47,9 +47,8 @@ pub trait Writer {
         debug_assert!(start < end);
         // # SAFETY
         // Internal trait: Intensive testing and debug check for correctness
-        let src = unsafe {
-            alloc::slice::from_raw_parts(start, (end as usize).wrapping_sub(start as usize))
-        };
+        let src =
+            unsafe { slice::from_raw_parts(start, (end as usize).wrapping_sub(start as usize)) };
         self.write_slice(src)
     }
 

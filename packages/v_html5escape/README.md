@@ -22,7 +22,7 @@ gated by the `fmt`, `string`, and `bytes` features respectively.
 
 ## Documentation
 
-- Minimum supported Rust version: 1.93.0 or later
+- Minimum supported Rust version: 1.89.0 or later
 
 ## License
 

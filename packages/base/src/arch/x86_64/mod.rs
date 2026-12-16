@@ -36,7 +36,7 @@ macro_rules! ifun {
             use core::sync::atomic::{AtomicPtr, Ordering};
 
             type Fn = *mut ();
-            type RealFn = fn(haystack: $input, buffer: &mut $buffer) $(-> $retty)?;
+            type RealFn = unsafe fn(haystack: $input, buffer: &mut $buffer) $(-> $retty)?;
             static FN: AtomicPtr<()> = AtomicPtr::new(detect as Fn);
 
             $writer_builder!(
@@ -67,19 +67,21 @@ macro_rules! ifun {
             );
 
             unsafe fn detect(haystack: $input, buffer: &mut $buffer) $(-> $retty)? {
+                // Before Rust 1.93, mixing target-feature and safe function items
+                // needs explicit casts (https://github.com/rust-lang/rust/pull/148602).
                 let fun = {
                     #[cfg(not(target_feature = "sse2"))]
                     {
-                        escape_fallback
+                        escape_fallback as RealFn
                     }
                     #[cfg(target_feature = "sse2")]
                     {
                         if $crate::arch::x86_64::avx::is_available() {
-                            escape_avx2
+                            escape_avx2 as RealFn
                         } else if $crate::arch::x86_64::sse::is_available() {
-                            escape_sse2
+                            escape_sse2 as RealFn
                         } else {
-                            escape_fallback
+                            escape_fallback as RealFn
                         }
                     }
                 };
@@ -89,13 +91,11 @@ macro_rules! ifun {
                 // above before using the corresponding implementation, we are
                 // guaranteed to only call code that is supported on the current
                 // CPU.
-                fun(haystack, buffer)
+                unsafe { fun(haystack, buffer) }
             }
 
-            // SAFETY: By virtue of the caller contract, RealFn is a function
-            // pointer, which is always safe to transmute with a *mut (). Also,
-            // since we use $memchrty::is_available, it is guaranteed to be safe
-            // to call $memchrty::$memchrfind.
+            // SAFETY: FN holds either detect or a backend whose target features
+            // detect verified. All have the RealFn signature.
             unsafe {
                 let fun = FN.load(Ordering::Relaxed);
                 core::mem::transmute::<Fn, RealFn>(fun)(
