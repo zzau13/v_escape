@@ -20,12 +20,17 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- Release all public crates together under one workspace version and one
+  Git tag. Generated libraries now request the generator's major and minor
+  version of `v_escape-base` when adding a new dependency.
 - Speed up non-SIMD escaping for HTML, HTML5, and custom tables with up to
   eight ASCII triggers by scanning one machine word at a time.
 - Lower the minimum supported Rust version from 1.93.0 to 1.89.0.
 
 ### Fixed
 
+- Include both license files in every published crate by repairing the
+  relative symlinks under `packages/`.
 - Configure the `v_escape-base` workspace dependency automatically when
   generating a library. Preserve existing TOML formatting, comments,
   dependencies, features, and package metadata.

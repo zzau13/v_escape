@@ -1,0 +1,2 @@
+[alias]
+prepare-release = "release --workspace --exclude benches --no-publish --no-push"

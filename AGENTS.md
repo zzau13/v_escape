@@ -81,11 +81,57 @@ SIMD. Report which platforms you verified.
 Follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
 for commit messages.
 
-Leave `CHANGELOG.md` unchanged for `chore` and `test` commits, including scoped
+Leave `CHANGELOG.md` unchanged for ordinary `chore` and `test` commits, including scoped
 commits such as `chore(ci)` and `test(base)`. For all other commit types, add
 the user-visible change under `Unreleased` using the existing categories and
 style. Review the changelog diff together with the code and tests before
 committing.
+
+## Releasing the workspace
+
+The nine public crates inherit `workspace.package.version` from the root
+`Cargo.toml`. Keep `benches` and the fuzz packages on their private versions.
+Choose the largest bump required by any public crate.
+
+- Use `patch` for compatible fixes that work with the same runtime API.
+- Use `minor` for new public APIs or generated code that needs new runtime
+  helpers. The generator uses its major and minor version for new
+  `v_escape-base` dependencies.
+- Use `major` for breaking changes.
+
+Start on the release branch with a clean working tree and the release notes
+committed under `Unreleased`. Install `cargo-release` once and preview the
+chosen bump. This example uses `minor`.
+
+```sh
+cargo install cargo-release --version 0.25.18 --locked
+cargo prepare-release minor
+```
+
+Review the preview, then run `cargo prepare-release minor --execute` to
+prepare the release locally. The command updates the workspace version and
+internal dependencies, regenerates the libraries and fuzz targets, and runs
+the workspace tests. The automated `chore(release)` commit moves the
+`Unreleased` entries under a dated version heading. The command creates one
+annotated tag and leaves the commit and tag local.
+
+Review the commit, tag, and notes. Use the actual tag in place of `v1.1.0`.
+The workspace publication check requires stable Cargo 1.90 or later.
+
+```sh
+git show --stat HEAD
+git tag --points-at HEAD
+python3 scripts/release-notes.py v1.1.0
+cargo publish --workspace --exclude benches --dry-run
+```
+
+When publication is authorized, push the branch and release tag together
+with `git push --atomic origin HEAD refs/tags/v1.1.0`. Pushing the tag starts
+the [release workflow](.github/workflows/release.yml). It verifies the tag,
+generated files, tests, and packages, publishes to crates.io using the
+`CARGO_REGISTRY_TOKEN` repository secret, and creates one GitHub release.
+If publication stops partway through, rerun the workflow on the same tag.
+It skips package versions already published.
 
 ## Measuring performance
 
