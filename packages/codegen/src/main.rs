@@ -13,6 +13,8 @@ use v_escape_codegen_base::generate as generate_base;
 mod fuzz;
 mod manifest;
 mod tests;
+#[cfg(all(test, not(target_family = "wasm")))]
+mod workspace_tests;
 
 fn ident(s: &str) -> Ident {
     Ident::new(&s.replace('-', "_"), Span::call_site())
