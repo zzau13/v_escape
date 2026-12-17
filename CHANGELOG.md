@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v1.1.0] - 2026-12-17
+
 ### Added
 
 - Add the `SWAR` associated constant and the `escape_fallback` method to the
