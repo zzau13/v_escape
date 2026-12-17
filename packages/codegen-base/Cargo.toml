@@ -1,13 +1,13 @@
 [package]
 name = "v_escape-codegen-base"
-version = "1.0.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
 rust-version.workspace = true
 authors = ["Juan Aguilar Santillana <mhpoin@gmail.com>"]
 description = "Code generation primitives shared by v_escape codegen and proc-macro crates."
 documentation = "https://docs.rs/v_escape-codegen-base"
 keywords = ["escape", "codegen", "simd"]
-license = "MIT/Apache-2.0"
+license.workspace = true
 readme = "README.md"
 repository = "https://github.com/zzau13/v_escape"
 

@@ -1,7 +1,7 @@
 use std::fs;
 
 fn runtime_version() -> &'static str {
-    "1"
+    env!("CARGO_PKG_VERSION").rsplit_once('.').unwrap().0
 }
 
 #[test]

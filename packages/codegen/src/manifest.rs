@@ -8,6 +8,12 @@ use glob::{MatchOptions, Pattern};
 use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
 const BASE: &str = "v_escape-base";
+// The generator and runtime ship together. Patches share the same runtime API.
+const BASE_VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR")
+);
 
 pub struct Manifest {
     path: PathBuf,
@@ -151,7 +157,7 @@ impl Manifest {
         let workspace = table(root.doc.as_table_mut(), "workspace")?;
         table(workspace, "dependencies")?
             .entry(BASE)
-            .or_insert(value("1"));
+            .or_insert(value(BASE_VERSION));
         Ok(parent)
     }
 }
