@@ -1,24 +1,21 @@
 #![doc = include_str!("../README.md")]
 use std::{
-    collections::BTreeMap,
-    fmt::Debug,
     fs,
     path::{Path, PathBuf},
-    str,
 };
 
 use proc_macro2::{Ident, Span, TokenStream};
-use serde::Serialize;
 use tests::build_tests;
-use toml::Value;
 
 use clap::Parser;
 
 use v_escape_codegen_base::generate as generate_base;
+mod fuzz;
+mod manifest;
 mod tests;
 
 fn ident(s: &str) -> Ident {
-    Ident::new(s, Span::call_site())
+    Ident::new(&s.replace('-', "_"), Span::call_site())
 }
 
 /// V_escape codegen - A tool for generating escape functions
@@ -27,119 +24,27 @@ fn ident(s: &str) -> Ident {
     author,
     version,
     about = "Generate escape functions from template files",
-    long_about = "A tool for generating SIMD-optimized escape functions from template files. 
-    
-Creates a new crate with escape_fmt and escape_string functions based on character mappings defined in src/_lib.rs.
+    long_about = "Generate escape_fmt, escape_string, escape_bytes, integration tests and a fuzz target from src/_lib.rs. The generator configures the workspace dependency automatically.
 
-Example usage:
-  mkdir my_escape
-  cd my_escape
-  cargo init --lib
-  cat <<EOF > src/_lib.rs
-  new!(
-      '&' -> \"&amp;\",
-      '/' -> \"&#x2f;\",
-      '<' -> \"&lt;\",
-      '>' -> \"&gt;\",
-      '\"' -> \"&quot;\",
-      '\\'' -> \"&#x27;\"
-  );
-  EOF
-  v_escape_codegen -i .",
+From the crate directory, run v_escape_codegen without arguments.
+From the repository root, specify the crate directory:
+  v_escape_codegen -i packages/v_html5escape",
     after_help = "For more information, see: https://github.com/zzau13/v_escape"
 )]
 struct Args {
     /// Input directory containing the crate to generate
-    #[clap(short, long, default_value = "./", value_name = "DIR")]
+    #[clap(short, long, default_value = ".", value_name = "DIR")]
     pub input_dir: PathBuf,
 }
 
-#[derive(Serialize)]
-struct Dep {
-    workspace: bool,
-}
-
-fn generate(dir: impl AsRef<Path>) -> anyhow::Result<()> {
-    _generate(dir.as_ref())
-}
-
-fn read_cargo(p: &Path) -> anyhow::Result<(Value, String)> {
-    let cargo_src =
-        fs::read_to_string(p).map_err(|e| anyhow::anyhow!("Failed to read Cargo.toml: {}", e))?;
-    let mut cargo_value: Value = toml::from_str(&cargo_src)
-        .map_err(|e| anyhow::anyhow!("Failed to parse Cargo.toml: {}", e))?;
-
-    let doc: Value = toml::from_str(
-        r"
-    [docs.rs]
-    all-features = true
-    ",
-    )
-    .map_err(|e| anyhow::anyhow!("Failed to parse TOML: {}", e))?;
-
-    let cargo_mut = cargo_value
-        .as_table_mut()
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for cargo_value"))?;
-
-    cargo_mut
-        .get_mut("package")
-        .ok_or_else(|| anyhow::anyhow!("Expected a package section in Cargo.toml"))?
-        .as_table_mut()
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for package"))?
-        .insert("metadata".to_string(), doc);
-
-    let mut features = BTreeMap::new();
-    features.insert("default", vec!["std", "string", "fmt", "bytes"]);
-    features.insert("std", vec!["v_escape-base/std", "alloc"]);
-    features.insert("alloc", vec!["v_escape-base/alloc"]);
-    features.insert("string", vec!["v_escape-base/string"]);
-    features.insert("fmt", vec!["v_escape-base/fmt"]);
-    features.insert("bytes", vec!["v_escape-base/bytes"]);
-
-    cargo_mut.insert("features".into(), Value::from(features));
-
-    if !cargo_mut.contains_key("dependencies") {
-        cargo_mut.insert(
-            "dependencies".into(),
-            Value::from(BTreeMap::<String, Value>::new()),
-        );
-    }
-    let dependencies = cargo_mut
-        .get_mut("dependencies")
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for dependencies"))?;
-    dependencies
-        .as_table_mut()
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for dependencies"))?
-        .insert(
-            "v_escape-base".into(),
-            Value::try_from(Dep { workspace: true })?,
-        );
-
-    let package_name = cargo_value
-        .as_table()
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for cargo_value"))?
-        .get("package")
-        .ok_or_else(|| anyhow::anyhow!("Expected a package section in Cargo.toml"))?
-        .as_table()
-        .ok_or_else(|| anyhow::anyhow!("Expected a table for package"))?
-        .get("name")
-        .ok_or_else(|| anyhow::anyhow!("Expected a name in package section"))?
-        .as_str()
-        .ok_or_else(|| anyhow::anyhow!("Expected a name as str"))?;
-
-    let package_name = package_name.to_string();
-    Ok((cargo_value, package_name))
-}
-
-fn _generate(dir: &Path) -> anyhow::Result<()> {
+fn generate(dir: &Path) -> anyhow::Result<()> {
     if !dir.is_dir() {
         anyhow::bail!("input_dir should be a directory");
     }
 
-    // Modify Cargo.toml
-    // TODO: should use a pretty toml
-    let cargo = dir.join("Cargo.toml");
-    let (cargo_value, name) = read_cargo(&cargo)?;
+    let mut cargo = manifest::Manifest::read(dir.join("Cargo.toml"))?;
+    let name = cargo.package_name()?;
+    let workspace = cargo.configure()?;
 
     // Check directories
     let src = dir.join("src");
@@ -166,10 +71,6 @@ fn _generate(dir: &Path) -> anyhow::Result<()> {
     );
 
     // Build header and module-level documentation describing the generated module.
-    let escapes_bytes: Vec<u8> = mappings.iter().map(|(c, _)| *c).collect();
-    let escapes = String::from_utf8(escapes_bytes.clone())
-        .map_err(|e| anyhow::anyhow!("escape characters must be valid UTF-8: {}", e))?;
-    let escaped: String = mappings.iter().map(|(_, q)| q.as_str()).collect();
     let module_doc = render_module_doc(&name, &mappings);
     let head = format!(
         "//! autogenerated by {pkg}@{version}\n{module_doc}",
@@ -178,14 +79,20 @@ fn _generate(dir: &Path) -> anyhow::Result<()> {
     );
 
     // Generate tests
-    let code_test = build_tests(&ident(&name), &escapes, &escaped);
+    let package = ident(&name);
+    let code_test = build_tests(&package, &mappings)?;
     let code_test_pretty = prettyplease::unparse(
         &syn::parse2(code_test)
             .map_err(|e| anyhow::anyhow!("Failed to parse code to TokenStream: {}", e))?,
     );
 
+    fuzz::generate(dir, &name, &package, &mappings)?;
+
     // Write files
-    fs::write(&cargo, toml::to_string(&cargo_value)?)?;
+    if let Some(workspace) = workspace {
+        workspace.save()?;
+    }
+    cargo.save()?;
     fs::write(src.join("lib.rs"), head + &code_pretty)?;
     fs::write(
         test.join("lib.rs"),
@@ -296,5 +203,5 @@ fn main() -> anyhow::Result<()> {
     let args = Args::parse();
     let dir: PathBuf = args.input_dir;
 
-    generate(dir)
+    generate(&dir)
 }

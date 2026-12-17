@@ -26,10 +26,18 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- Configure the `v_escape-base` workspace dependency automatically when
+  generating a library. Preserve existing TOML formatting, comments,
+  dependencies, features, and package metadata.
+- Fix gaps in generated escape tests for Unicode, all 256 byte values,
+  word and SIMD boundaries, and appending to existing output. Include the
+  HTML5 regression cases in the generated suite.
+- Regenerate the fuzz target from the escape table and check the output of
+  `escape_bytes` even when the input contains invalid UTF-8.
+- Enable `v_escape_codegen --help` and document the generated files.
 - Allow `v_escape-base` to build with `fmt` alone, without `alloc`.
 - Validate ASCII literals before narrowing their values, preventing Unicode
   characters from aliasing ASCII bytes. Accept DEL (byte 127) as ASCII.
-
 
 ## [v1.0.0] - 2026-11-12
 

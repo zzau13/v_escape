@@ -191,6 +191,37 @@ jobs:
       - name: Run tests without default features
         run: cargo test --workspace --verbose --no-default-features --features fmt,string,bytes
 
+  fuzz:
+    name: Fuzz testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+      - name: Run fuzz tests
+        run: |
+          for pkg in v_htmlescape v_html5escape v_jsonescape v_latexescape; do
+            echo "::group::Fuzzing $pkg"
+            cargo fuzz run \
+              --fuzz-dir "packages/$pkg/fuzz" \
+              --target-dir target/fuzz \
+              fuzz_target_1 -- -runs=10000
+            echo "::endgroup::"
+          done
+      - name: Upload crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: packages/*/fuzz/artifacts/
+          if-no-files-found: ignore
+
   miri:
     runs-on: ubuntu-latest
     steps:
